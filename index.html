@@ -97,7 +97,13 @@ nav.show{display:flex}nav button{flex:1;background:none;border:0;color:#fff;font
 <button onclick="show('home')">🏠<br>Home</button><button onclick="show('signals')">📡<br>Signals</button>
 <button onclick="show('history')">📜<br>History</button><button onclick="show('settings')">⚙<br>Settings</button>
 </nav>
-
+ <script>
+setTimeout(function(){
+ document.getElementById('splash').classList.remove('active');
+ var has=localStorage.getItem('demoToken')||localStorage.getItem('realToken');
+ document.getElementById(has?'account':'welcome').classList.add('active');
+},1800);
+ </script>
 <script>
 let accountType='',mode='signal',running=false,sound=true,openTrade=null;
 let balances={demo:null,real:null},wins=0,losses=0,profit=0,history=[];

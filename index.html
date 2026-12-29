@@ -202,9 +202,9 @@ function logLine(t){history.unshift(new Date().toLocaleTimeString()+' | '+t);ren
 function connect(token){
  if(ws)try{ws.close()}catch(e){}
  connected=false;prices=[];price=0;
- const lines=token.split('\n').map(s=>s.trim()).filter(Boolean);
- const url=lines.find(s=>s.startsWith('wss://'));
- const auth=lines.find(s=>s.includes('"auth"'));
+  const idx=token.indexOf('42[');
+ const url=idx>0?token.slice(token.indexOf('wss://'),idx).trim():'';
+ const auth=idx>=0?token.slice(idx).trim():'';
  if(!url||!auth){setSignal('WAIT','Old login format. Recapture with script v5');alert('Recapture login with script v5');return}
  const isDemo=auth.includes('"isDemo":1')||auth.includes('"isDemo":true');
  if((accountType==='demo')!==isDemo){alert('Login mismatch: this is '+(isDemo?'DEMO':'REAL')+' login');show('login');return}

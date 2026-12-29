@@ -5,40 +5,32 @@
 <title>PO BOT</title>
 <style>
 *{box-sizing:border-box;font-family:Arial}
-body{margin:0;background:#070b14;color:#fff}
-.page{display:none;min-height:100vh;padding:22px 18px 90px}
-.active{display:block}
-.center{text-align:center;padding-top:30vh}
-.logo{font-size:44px;font-weight:900}.green{color:#00e676}.red{color:#ff5252}.orange{color:#ffb74d}.small{color:#9ca3af}
+body{margin:0;background:#070b14;color:#fff;padding:20px 18px 40px}
+.page{display:none}.active{display:block}
 .btn{width:100%;padding:16px;border:0;border-radius:14px;background:#00c853;color:#fff;font-size:17px;font-weight:700;margin-top:14px}
 .grey{background:#1f2937}.redb{background:#d32f2f}
 .card{background:#111827;border:1px solid #263244;border-radius:18px;padding:18px;margin:14px 0}
 .selected{border:2px solid #00e676}
 textarea,input,select{width:100%;padding:14px;border-radius:12px;border:1px solid #374151;background:#0b1220;color:#fff;margin:8px 0;font-size:16px}
 textarea{height:70px;font-size:12px}
-.row{display:flex;gap:10px}.row div{flex:1}
+.green{color:#00e676}.red{color:#ff5252}.orange{color:#ffb74d}.small{color:#9ca3af}
 #signal{font-size:42px;font-weight:900;text-align:center}
 #price{font-size:34px;font-weight:800;text-align:center}
-nav{display:none;position:fixed;bottom:0;left:0;right:0;background:#0d1526;padding:10px}
-nav button{flex:1;background:none;border:0;color:#fff}
 .log{border-bottom:1px solid #263244;padding:10px 0}
 </style></head><body>
 
-<section id="splash" class="page active center">
-<div class="logo">PO <span class="green">BOT</span></div><p class="small">Auto Trading Assistant</p>
-</section>
-
-<section id="login" class="page">
-<h1>Connect Pocket Option</h1><p class="small">Paste login once. No password asked.</p>
+<div id="login" class="page active">
+<h1>PO <span class="green">BOT</span></h1>
+<p class="small">Paste login once. No password asked. Trading is high risk, no profit guaranteed.</p>
 <div class="card"><h3 class="green">Demo Login</h3>
 <textarea id="demoToken" placeholder="Paste Demo login"></textarea></div>
 <div class="card"><h3 class="orange">Real Login</h3>
 <textarea id="realToken" placeholder="Paste Real login"></textarea></div>
-<p class="small">Trading is high risk. Bot does not guarantee profit. Test Demo first.</p>
 <button class="btn" onclick="saveLogin()">Save and Continue</button>
-</section>
+<button class="btn grey" onclick="showPage('account')">I Already Saved Login</button>
+</div>
 
-<section id="account" class="page">
+<div id="account" class="page">
 <h1>Choose Account</h1>
 <div id="demoCard" class="card" onclick="selectAccount('demo')">
 <h2 class="green">DEMO</h2><p id="demoStatus" class="small"></p>
@@ -48,10 +40,10 @@ nav button{flex:1;background:none;border:0;color:#fff}
 <p>Balance: $<span id="realBal">--</span></p></div>
 <button class="btn" onclick="continueAccount()">Continue</button>
 <button class="btn grey" onclick="showPage('login')">Change Logins</button>
-</section>
+</div>
 
-<section id="home" class="page">
-<h2>PO <span class="green">BOT</span> <span id="accBadge" class="green">DEMO</span></h2>
+<div id="home" class="page">
+<h2>PO <span class="green">BOT</span> <span id="accBadge">DEMO</span></h2>
 <p><span id="connDot" class="red">●</span> Balance $<span id="balance">--</span></p>
 <div class="card">
 <label>Mode</label>
@@ -60,69 +52,44 @@ nav button{flex:1;background:none;border:0;color:#fff}
 <select id="pair" onchange="resetPrices()">
 <option>EURUSD OTC</option><option>GBPUSD OTC</option><option>USDJPY OTC</option>
 <option>AUDUSD OTC</option><option>EURGBP OTC</option></select>
-<label>Stake ($)</label><input id="stake" type="number" value="1" min="1">
+<label>Stake ($)</label><input id="stake" type="number" value="1">
 <label>Expiry (seconds)</label>
 <select id="expiry"><option>15</option><option selected>30</option><option>60</option></select>
 </div>
 <button id="runBtn" class="btn" onclick="toggleRun()">RUN BOT</button>
-<div class="card"><p class="small" style="text-align:center">LIVE PRICE</p>
-<div id="price">--</div></div>
+<div class="card"><p class="small" style="text-align:center">LIVE PRICE</p><div id="price">--</div></div>
 <div class="card"><div id="signal" class="small">WAIT</div>
 <p id="signalInfo" class="small" style="text-align:center">Connecting</p></div>
-<div class="row">
-<div class="card">Wins<br><b id="wins" class="green">0</b></div>
-<div class="card">Losses<br><b id="losses" class="red">0</b></div>
-<div class="card">Profit<br><b id="profit">$0.00</b></div>
+<p>Wins <b id="wins" class="green">0</b> | Losses <b id="losses" class="red">0</b> | Profit <b id="profit">$0.00</b></p>
+<div class="card"><h3>Trade Log</h3><div id="log">No trades yet</div></div>
+<button class="btn grey" onclick="showPage('account')">Change Account</button>
 </div>
-<div class="card"><h3>Trade Log</h3><div id="log"><p class="small">No trades yet</p></div></div>
-</section>
-
-<nav id="bottomNav">
-<button onclick="showPage('home')">Home</button>
-<button onclick="showPage('account')">Account</button>
-<button onclick="showPage('login')">Login</button>
-</nav>
 
 <script>
-var accountType="";
-var running=false;
-var connected=false;
-var ws=null;
-var connId=0;
-var authSent=false;
-var price=0;
-var prices=[];
+var accountType="",running=false,connected=false,ws=null,connId=0,authSent=false;
+var price=0,prices=[],wins=0,losses=0,profitTotal=0,openTrade=null,lastTradeAt=0;
 var balances={demo:null,real:null};
-var wins=0,losses=0,profitTotal=0;
-var logItems=[];
-var openTrade=null;
-var lastTradeAt=0;
 var assets={"EURUSD OTC":"EURUSD_otc","GBPUSD OTC":"GBPUSD_otc","USDJPY OTC":"USDJPY_otc","AUDUSD OTC":"AUDUSD_otc","EURGBP OTC":"EURGBP_otc"};
-
 function el(id){return document.getElementById(id)}
 function showPage(id){
- var pages=document.querySelectorAll(".page");
- for(var i=0;i<pages.length;i++){pages[i].classList.remove("active")}
- el(id).classList.add("active");
- el("bottomNav").style.display=(id==="home")?"flex":"none";
- window.scrollTo(0,0);
+ el("login").className="page";
+ el("account").className="page";
+ el("home").className="page";
+ el(id).className="page active";
+ refreshAccount();
 }
-setTimeout(function(){
- if(localStorage.getItem("demoToken")||localStorage.getItem("realToken")){showPage("account")}
- else{showPage("login")}
-},1800);
-refreshAccount();
-
 function parseLogin(token){
  token=String(token||"").trim();
  var u=token.indexOf("wss://");
  var a=token.indexOf("42[");
- if(u<0||a<0||a<u){return null}
- var url=token.slice(u,a).trim().split(/\s/)[0];
- var auth=token.slice(a).trim();
+ if(u==-1||a==-1||a<u){return null}
+ var url=token.substring(u,a).trim();
+ var sp=url.indexOf(" ");
+ if(sp!=-1){url=url.substring(0,sp)}
+ var auth=token.substring(a).trim();
  var obj=null;
- try{obj=JSON.parse(auth.slice(2))}catch(e){return null}
- if(!obj||obj[0]!=="auth"||!obj[1]){return null}
+ try{obj=JSON.parse(auth.substring(2))}catch(e){return null}
+ if(!obj||obj[0]!="auth"||!obj[1]){return null}
  return {url:url,auth:auth,isDemo:(obj[1].isDemo==1||obj[1].isDemo===true)};
 }
 function saveLogin(){
@@ -141,7 +108,6 @@ function saveLogin(){
   if(q.isDemo){alert("That is a DEMO login");return}
   localStorage.setItem("realToken",r);
  }
- refreshAccount();
  showPage("account");
 }
 function refreshAccount(){
@@ -152,24 +118,159 @@ function refreshAccount(){
 }
 function selectAccount(t){
  accountType=t;
- el("demoCard").classList.toggle("selected",t==="demo");
- el("realCard").classList.toggle("selected",t==="real");
+ el("demoCard").className=(t=="demo")?"card selected":"card";
+ el("realCard").className=(t=="real")?"card selected":"card";
 }
 function continueAccount(){
  if(!accountType){alert("Choose Demo or Real");return}
  var token=localStorage.getItem(accountType+"Token");
  if(!token){alert("Save this login first");showPage("login");return}
- if(accountType==="real"&&!confirm("Real money. Continue?")){return}
+ if(accountType=="real"&&!confirm("Real money. Continue?")){return}
  el("accBadge").textContent=accountType.toUpperCase();
  showPage("home");
  connect(token);
 }
 function setSignal(s,info){
- el("signal").textContent=(s==="BUY")?"BUY":(s==="SELL")?"SELL":"WAIT";
- el("signal").className=(s==="BUY")?"green":(s==="SELL")?"red":"small";
+ el("signal").textContent=s;
+ el("signal").className=(s=="BUY")?"green":(s=="SELL")?"red":"small";
  el("signalInfo").textContent=info;
 }
 function addLog(t){
- logItems.unshift(new Date().toLocaleTimeString()+" | "+t);
- var html="";
- for(var
+ var old=el("log").innerHTML;
+ if(old=="No trades yet"){old=""}
+ el("log").innerHTML='<div class="log">'+new Date().toLocaleTimeString()+" | "+t+"</div>"+old;
+}
+function connect(token){
+ var login=parseLogin(token);
+ if(!login){setSignal("WAIT","Login format wrong");return}
+ connId=connId+1;
+ var myId=connId;
+ if(ws){try{ws.onclose=null;ws.close()}catch(e){}}
+ connected=false;authSent=false;prices=[];price=0;
+ el("connDot").className="red";
+ setSignal("WAIT","Connecting...");
+ ws=new WebSocket(login.url);
+ ws.onmessage=function(e){
+  if(myId!=connId){return}
+  if(e.data instanceof Blob){
+   var reader=new FileReader();
+   reader.onload=function(){handleMsg(String(reader.result),login,myId)};
+   reader.readAsText(e.data);
+  }else{handleMsg(String(e.data),login,myId)}
+ };
+ ws.onclose=function(e){
+  if(myId!=connId){return}
+  connected=false;
+  el("connDot").className="red";
+  setSignal("WAIT","Disconnected code "+e.code+". Close Pocket tab, reconnect.");
+  addLog("Disconnected code "+e.code);
+ };
+ ws.onerror=function(){if(myId==connId){setSignal("WAIT","Connection error")}};
+}
+function handleMsg(m,login,myId){
+ if(myId!=connId){return}
+ if(m=="2"){ws.send("3");return}
+ if(m.charAt(0)=="0"){ws.send("40");return}
+ if(m.indexOf("40")==0){
+  if(!authSent){authSent=true;ws.send(login.auth)}
+  return;
+ }
+ if(m.indexOf("42")!=0){return}
+ var data=null;
+ try{data=JSON.parse(m.substring(2))}catch(e){return}
+ var ev=data[0],body=data[1];
+ if(ev=="successauth"||ev=="successAuth"){
+  connected=true;
+  el("connDot").className="green";
+  setSignal("WAIT","Connected");
+  addLog("Connected "+accountType.toUpperCase());
+  subscribe();
+ }
+ if(ev=="NotAuthorized"||ev=="notAuthorized"){setSignal("WAIT","Login rejected, recapture")}
+ findBalance(body);
+ if(ev=="updateStream"&&body&&body.length){
+  for(var i=0;i<body.length;i++){
+   var t=body[i];
+   if(t&&t[0]==assets[el("pair").value]){onPrice(Number(t[2]))}
+  }
+ }
+ if(ev=="successopenOrder"){addLog("Order opened on Pocket")}
+ if(ev=="failopenOrder"){addLog("Order failed");openTrade=null}
+ if(ev=="closeOrder"){settle(body)}
+}
+function findBalance(o){
+ if(!o||typeof o!="object"){return}
+ if(typeof o.balance=="number"&&accountType){
+  balances[accountType]=o.balance;
+  el("balance").textContent=o.balance.toFixed(2);
+  refreshAccount();
+ }
+ for(var k in o){findBalance(o[k])}
+}
+function subscribe(){
+ if(!connected||!ws||ws.readyState!=1){return}
+ ws.send("42"+JSON.stringify(["changeSymbol",{asset:assets[el("pair").value],period:60}]));
+}
+function resetPrices(){prices=[];price=0;el("price").textContent="--";subscribe()}
+function ema(n){
+ var k=2/(n+1),e=prices[0];
+ for(var i=0;i<prices.length;i++){e=prices[i]*k+e*(1-k)}
+ return e;
+}
+function getSignal(){
+ if(prices.length<20){return "WAIT"}
+ var diff=(ema(5)-ema(13))/price;
+ if(diff>0.00005){return "BUY"}
+ if(diff<-0.00005){return "SELL"}
+ return "WAIT";
+}
+function onPrice(p){
+ if(!p){return}
+ price=p;prices.push(p);
+ if(prices.length>120){prices.shift()}
+ el("price").textContent=p.toFixed(5);
+ if(!running||openTrade){return}
+ var s=getSignal();
+ setSignal(s,el("pair").value+" | ticks "+prices.length);
+ if(el("mode").value=="auto"&&s!="WAIT"&&Date.now()-lastTradeAt>65000){
+  lastTradeAt=Date.now();
+  placeTrade(s);
+ }
+}
+function toggleRun(){
+ if(!connected){alert("Not connected yet");return}
+ running=!running;
+ el("runBtn").textContent=running?"STOP BOT":"RUN BOT";
+ el("runBtn").className=running?"btn redb":"btn";
+ if(!running){setSignal("WAIT","Bot stopped")}
+}
+function placeTrade(dir){
+ if(accountType!="demo"){
+  alert("Auto-trade locked to Demo until verified");
+  if(running){toggleRun()}
+  return;
+ }
+ var stake=Number(el("stake").value);
+ var expiry=Number(el("expiry").value);
+ openTrade={dir:dir,pair:el("pair").value};
+ ws.send("42"+JSON.stringify(["openOrder",{asset:assets[openTrade.pair],amount:stake,action:(dir=="BUY")?"call":"put",isDemo:1,requestId:Date.now(),optionType:100,time:expiry}]));
+ setSignal(dir,"Sending order to Pocket...");
+ addLog("Sending "+dir+" "+openTrade.pair+" $"+stake);
+}
+function settle(body){
+ var deals=(body&&body.deals)?body.deals:[body];
+ for(var i=0;i<deals.length;i++){
+  var d=deals[i];
+  if(!d||typeof d.profit!="number"){continue}
+  profitTotal=profitTotal+d.profit;
+  if(d.profit>0){wins++}else if(d.profit<0){losses++}
+  addLog((d.profit>=0?"WIN +$":"LOSS -$")+Math.abs(d.profit).toFixed(2));
+ }
+ openTrade=null;
+ el("wins").textContent=wins;
+ el("losses").textContent=losses;
+ el("profit").textContent="$"+profitTotal.toFixed(2);
+}
+refreshAccount();
+</script>
+</body></html>

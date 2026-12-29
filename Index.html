@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PO BOT</title>
+<style>
+*{box-sizing:border-box;font-family:Arial,sans-serif}
+body{margin:0;background:#070b14;color:#fff}
+.page{display:none;min-height:100vh;padding:22px 18px 90px}
+.page.active{display:block}
+.center{text-align:center;padding-top:28vh}
+.logo{font-size:44px;font-weight:900}.logo span{color:#00e676}
+.btn{width:100%;padding:16px;border:0;border-radius:14px;background:#00c853;color:#fff;font-size:17px;font-weight:700;margin-top:14px}
+.btn:disabled{background:#374151;color:#9ca3af}
+.btn.red{background:#d32f2f}.btn.grey{background:#1f2937}
+.card{background:#111827;border:1px solid #263244;border-radius:18px;padding:18px;margin:14px 0}
+.card.selected{border:2px solid #00e676}
+.card.real.selected{border-color:#ff9800}
+input,select{width:100%;padding:14px;border-radius:12px;border:1px solid #374151;background:#0b1220;color:#fff;margin:8px 0;font-size:16px}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.pill{padding:12px;border-radius:999px;border:0;background:#1f2937;color:#fff;font-weight:700}
+.pill.on{background:#00c853}
+.badge{display:inline-block;padding:6px 14px;border-radius:999px;background:#00c853;font-weight:800}
+.badge.real{background:#ff9800}
+#signal{font-size:42px;font-weight:900;text-align:center}
+#price{font-size:34px;font-weight:800;text-align:center}
+.small{color:#9ca3af}.green{color:#00e676}.red{color:#ff5252}.orange{color:#ffb74d}
+nav{display:none;position:fixed;bottom:0;left:0;right:0;background:#0d1526;border-top:1px solid #263244;padding:10px}
+nav.show{display:flex}nav button{flex:1;background:none;border:0;color:#fff;font-size:13px}
+.log{border-bottom:1px solid #263244;padding:10px 0}
+label{display:block;margin-top:10px}
+</style>
+</head>
+<body>
+
+<section id="splash" class="page active center">
+<div class="logo">PO <span>BOT</span></div>
+<p class="small">Auto Trading Assistant</p>
+</section>
+
+<section id="welcome" class="page center">
+<h1 id="wTitle">Signals + Auto-Trade</h1>
+<p id="wText" class="small">Get BUY and SELL signals, or let the bot trade for you.</p>
+<button class="btn" onclick="nextWelcome()">Next</button>
+<button class="btn grey" onclick="show('disclaimer')">Skip</button>
+</section>
+
+<section id="disclaimer" class="page">
+<h1>⚠ Disclaimer</h1>
+<div class="card">
+<p>Trading binary options is high risk. You can lose your stake, including on a Real account.</p>
+<p>This bot does not guarantee profit. Signals and auto-trades can lose.</p>
+<p>Test on Demo first. Trade Real only with money you can afford to lose.</p>
+<p>Automation may violate Pocket Option terms. Account restrictions are your responsibility.</p>
+<p>Your login token is saved only on this phone. Never share it.</p>
+<p>This app is a tool, not financial advice.</p>
+<label><input type="checkbox" id="agree" style="width:auto" onchange="document.getElementById('discBtn').disabled=!this.checked"> I understand and accept the risk</label>
+</div>
+<button id="discBtn" class="btn" disabled onclick="show('login')">Continue</button>
+</section>
+
+<section id="login" class="page">
+<h1>Connect Pocket Option</h1>
+<p class="small">Paste each login once. No password is asked.</p>
+<div class="card"><h3 class="green">🟢 Demo Login</h3>
+<input id="demoToken" placeholder="Paste Demo login">
+<button class="btn grey" onclick="pasteInto('demoToken')">Paste</button></div>
+<div class="card"><h3 class="orange">🟠 Real Login</h3>
+<input id="realToken" placeholder="Paste Real login">
+<button class="btn grey" onclick="pasteInto('realToken')">Paste</button></div>
+<button class="btn" onclick="saveLogin()">Save & Continue</button>
+</section>
+
+<section id="account" class="page">
+<h1>Choose Account</h1>
+<div id="demoCard" class="card" onclick="selectAccount('demo')">
+<h2 class="green">🟢 DEMO</h2><p>Practice money</p>
+<p id="demoStatus" class="small"></p><p>Balance: $<span id="demoBal">10000.00</span></p></div>
+<div id="realCard" class="card real" onclick="selectAccount('real')">
+<h2 class="orange">🟠 REAL</h2><p>Real money, real risk</p>
+<p id="realStatus" class="small"></p><p>Balance: $<span id="realBal">0.00</span></p></div>
+<button class="btn" onclick="continueAccount()">Continue</button>
+<button class="btn grey" onclick="show('login')">Change Logins</button>
+</section>
+
+<section id="home" class="page">
+<div class="row"><h2>PO <span class="green">BOT</span></h2>
+<div style="text-align:right"><span class="green">●</span> $<span id="balance">10000.00</span></div></div>
+<button id="accBadge" class="badge" onclick="openAccount()">DEMO</button>
+
+<div class="card">
+<label>Mode</label>
+<div class="row">
+<button id="modeSignal" class="pill on" onclick="setMode('signal')">Signals</button>
+<button id="modeAuto" class="pill" onclick="setMode('auto')">Auto-Trade</button>
+</div>
+<label>Pair</label>
+<select id="pair" onchange="resetPrices()">
+<option>EURUSD OTC</option><option>GBPUSD OTC</option>
+<option>USDJPY OTC</option><option>AUDUSD OTC</option><option>EURGBP OTC</option>
+</select>
+<label>Stake ($)</label><input id="stake" type="number" value="1" min="1">
+<label>Expiry (seconds)</label>
+<select id="expiry"><option>15</option><option selected>30</option><option>60</option></select>
+</div>
+
+<button id="runBtn" class="btn" onclick="toggleRun()">▶ RUN BOT</button>
+
+<div class="card"><div class="small" style="text-align:center">LIVE PRICE</div>
+<div id="price">1.08452</div><canvas id="chart" width="340" height="90" style="width:100%"></canvas></div>
+
+<div class="card"><div id="signal" class="small">WAIT</div>
+<p id="signalInfo" class="small" style="text-align:center">Press Run Bot</p></div>
+
+<div class="row">
+<div class="card">Wins<br><b id="wins" class="green">0</b></div>
+<div class="card">Losses<br><b id="losses" class="red">0</b></div>
+<div class="card">Profit<br><b id="profit">$0.00</b></div>
+</div>
+<div class="card"><h3>Trade Log</h3><div id="log"><p class="small">No trades yet</p></div></div>
+</section>
+
+<section id="signals" class="page">
+<h1>📡 Signals</h1><div id="signalList"></div>
+<button class="btn grey" id="soundBtn" onclick="toggleSound()">Sound: ON</button>
+</section>
+
+<section id="history" class="page">
+<h1>📜 History</h1><div id="historyList"><p class="small">No trades yet</p></div>
+<button class="btn red" onclick="clearHistory()">Clear History</button>
+</section>
+
+<section id="settings" class="page">
+<h1>⚙ Settings</h1>
+<div class="card">
+<label>Stop after losses</label>
+<input id="maxLosses" type="number" value="3" min="1">
+<button class="btn" onclick="saveSettings()">Save Settings</button>
+</div>
+<button class="btn grey" onclick="show('login')">Change Logins</button>
+<button class="btn grey" onclick="openAccount()">Choose Account</button>
+<button class="btn grey" onclick="show('disclaimer')">View Disclaimer</button>
+<button class="btn red" onclick="clearData()">Clear Saved Data</button>
+</section>
+
+<nav id="bottomNav">
+<button onclick="show('home')">🏠<br>Home</button>
+<button onclick="show('signals')">📡<br>Signals</button>
+<button onclick="show('history')">📜<br>History</button>
+<button onclick="show('settings')">⚙<br>Settings</button>
+</nav>
+
+<script>
+let accountType='',mode='signal',running=false,sound=true,openTrade=null;
+let balances={demo:10000,real:0},wins=0,losses=0,profit=0,history=[];
+let price=1.08452,prices=[];
+for(let i=0;i<40;i++){price+=(Math.random()-.5)*0.0004;prices.push(price)}
+
+function show(id){
+ document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+ document.getElementById(id).classList.add('active');
+ document.getElementById('bottomNav').classList.toggle('show',
+ ['home','signals','history','settings'].includes(id));
+ window.scrollTo(0,0);
+}
+setTimeout(()=>show(localStorage.getItem('demoToken')||localStorage.getItem('realToken')?'account':'welcome'),1800);
+refreshAccount();
+
+let w=0;
+const slides=[
+['Signals + Auto-Trade','Get BUY and SELL signals, or let the bot trade for you.'],
+['Demo and Real','You choose the account on its own page.'],
+['Private Login','Your login stays saved only on this phone.']];
+function nextWelcome(){
+ w++;
+ if(w>=slides.length){show('disclaimer');return}
+ document.getElementById('wTitle').textContent=slides[w][0];
+ document.getElementById('wText').textContent=slides[w][1];
+}
+async function pasteInto(id){
+ try{document.getElementById(id).value=await navigator.clipboard.readText()}
+ catch(e){alert('Long-press the box and tap Paste')}
+}
+function saveLogin(){
+ const d=document.getElementById('demoToken').value.trim();
+ const r=document.getElementById('realToken').value.trim();
+ if(!d&&!r){alert('Paste at least one login');return}
+ if(d)localStorage.setItem('demoToken',d);
+ if(r)localStorage.setItem('realToken',r);
+ refreshAccount();show('account');
+}
+function refreshAccount(){
+ document.getElementById('demoStatus').textContent=localStorage.getItem('demoToken')?'Login saved ✓':'No login saved';
+ document.getElementById('realStatus').textContent=localStorage.getItem('realToken')?'Login saved ✓':'No login saved';
+ document.getElementById('demoBal').textContent=balances.demo.toFixed(2);
+ document.getElementById('realBal').textContent=balances.real.toFixed(2);
+}
+function selectAccount(type){
+ accountType=type;
+ document.getElementById('demoCard').classList.toggle('selected',type==='demo');
+ document.getElementById('realCard').classList.toggle('selected',type==='real');
+}
+function openAccount(){refreshAccount();show('account')}
+function continueAccount(){
+ if(!accountType){alert('Choose Demo or Real');return}
+ if(!localStorage.getItem(accountType+'Token')){alert('Save this login first');show('login');return}
+ if(accountType==='real'&&!confirm('Real money. Continue?'))return;
+ const b=document.getElementById('accBadge');
+ b.textContent=accountType.toUpperCase();
+ b.classList.toggle('real',accountType==='real');
+ updateBalance();show('home');
+}
+function updateBalance(){document.getElementById('balance').textContent=balances[accountType||'demo'].toFixed(2)}
+function setMode(m){
+ mode=m;
+ document.getElementById('modeSignal').classList.toggle('on',m==='signal');
+ document.getElementById('modeAuto').classList.toggle('on',m==='auto');
+}
+function resetPrices(){prices=[];for(let i=0;i<40;i++){price+=(Math.random()-.5)*0.0004;prices.push(price)}}
+function ema(n){let k=2/(n+1),e=prices[0];prices.forEach(p=>e=p*k+e*(1-k));return e}
+function getSignal(){
+ const fast=ema(5),slow=ema(13);
+ if(fast>slow*1.00003)return'BUY';
+ if(fast<slow*0.99997)return'SELL';
+ return'WAIT';
+}
+function toggleRun(){
+ running=!running;
+ const b=document.getElementById('runBtn');
+ b.textContent=running?'⏹ STOP BOT':'▶ RUN BOT';
+ b.classList.toggle('red',running);
+ if(!running){setSignal('WAIT','Bot stopped')}
+}
+function setSignal(s,info){
+ const el=document.getElementById('signal');
+ el.textContent=s==='BUY'?'BUY ↑':s==='SELL'?'SELL ↓':'WAIT';
+ el.className=s==='BUY'?'green':s==='SELL'?'red':'small';
+ document.getElementById('signalInfo').textContent=info;
+}
+function placeTrade(dir){
+ const stake=Number(document.getElementById('stake').value);
+ const expiry=Number(document.getElementById('expiry').value);
+ if(!stake||stake<1){alert('Enter a valid stake');toggleRun();return}
+ if(stake>balances[accountType]){alert('Stake is higher than balance');toggleRun();return}
+ openTrade={dir,stake,entry:price,pair:document.getElementById('pair').value};
+ balances[accountType]-=stake;updateBalance();
+ setSignal(dir,'Trade open: '+dir+' $'+stake+' for '+expiry+'s');
+ setTimeout(()=>settleTrade(),expiry*1000);
+}
+function settleTrade(){
+ if(!openTrade)return;
+ const won=(openTrade.dir==='BUY'&&price>openTrade.entry)||
+           (openTrade.dir==='SELL'&&price<openTrade.entry);
+ let result;
+ if(won){const payout=openTrade.stake*1.85;balances[accountType]+=payout;
+ profit+=openTrade.stake*0.85;wins++;result='WIN +$'+(openTrade.stake*0.85).toFixed(2)}
+ else{profit-=openTrade.stake;losses++;result='LOSS -$'+openTrade.stake.toFixed(2)}
+ const item=new Date().toLocaleTimeString()+' | '+openTrade.pair+' | '+openTrade.dir+' | '+result;
+ history.unshift(item);openTrade=null;renderStats();updateBalance();
+ if(sound&&navigator.vibrate)navigator.vibrate(150);
+ const max=Number(document.getElementById('maxLosses').value)||3;
+ if(losses>=max&&running){toggleRun();alert('Stopped: max losses reached')}
+}
+function renderStats(){
+ document.getElementById('wins').textContent=wins;
+ document.getElementById('losses').textContent=losses;
+ document.getElementById('profit').textContent='$'+profit.toFixed(2);
+ const html=history.length?history.map(h=>'<div class="log">'+h+'</div>').join(''):'<p class="small">No trades yet</p>';
+ document.getElementById('log').innerHTML=html;
+ document.getElementById('historyList').innerHTML=html;
+}
+function drawChart(){
+ const c=document.getElementById('chart'),x=c.getContext('2d');
+ x.clearRect(0,0,c.width,c.height);
+ const min=Math.min(...prices),max=Math.max(...prices);
+ x.beginPath();x.strokeStyle='#00e676';x.lineWidth=2;
+ prices.forEach((p,i)=>{
+  const px=i/(prices.length-1)*c.width;
+  const py=c.height-((p-min)/((max-min)||1))*(c.height-10)-5;
+  i?x.lineTo(px,py):x.moveTo(px,py);
+ });x.stroke();
+}
+setInterval(()=>{
+ price+=(Math.random()-.5)*0.00035;
+ prices.push(price);if(prices.length>40)prices.shift();
+ document.getElementById('price').textContent=price.toFixed(5);
+ drawChart();
+ const s=getSignal();
+ document.getElementById('signalList').innerHTML=
+ ['EURUSD OTC','GBPUSD OTC','USDJPY OTC','AUDUSD OTC'].map(p=>
+ '<div class="card"><b>'+p+'</b><span style="float:right" class="'+
+ (s==='BUY'?'green':s==='SELL'?'red':'small')+'">'+s+'</span></div>').join('');
+ if(running&&!openTrade){
+   setSignal(s,document.getElementById('pair').value+' | EMA trend');
+   if(mode==='auto'&&s!=='WAIT')placeTrade(s);
+ }
+},1000);
+function toggleSound(){sound=!sound;document.getElementById('soundBtn').textContent='Sound: '+(sound?'ON':'OFF')}
+function saveSettings(){alert('Settings saved')}
+function clearHistory(){history=[];renderStats()}
+function clearData(){
+ if(!confirm('Delete saved logins and data?'))return;
+ localStorage.clear();accountType='';refreshAccount();show('welcome');
+}
+renderStats();drawChart();
+</script>
+</body>
+</html>

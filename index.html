@@ -149,6 +149,7 @@ function connect(token){
  connected=false;authSent=false;prices=[];price=0;
  el("connDot").className="red";
  setSignal("WAIT","Connecting...");
+ addLog("Opening Pocket connection");
  ws=new WebSocket(login.url);
  ws.onmessage=function(e){
   if(myId!=connId){return}
@@ -170,15 +171,17 @@ function connect(token){
 function handleMsg(m,login,myId){
  if(myId!=connId){return}
  if(m=="2"){ws.send("3");return}
- if(m.charAt(0)=="0"){ws.send("40");return}
+ if(m.charAt(0)=="0"){addLog("Pocket handshake");ws.send("40");return}
  if(m.indexOf("40")==0){
+  addLog("Pocket namespace open, sending auth");
   if(!authSent){authSent=true;ws.send(login.auth)}
   return;
  }
- if(m.indexOf("42")!=0){return}
+ if(m.indexOf("42")!=0){addLog("Pocket msg "+m.substring(0,30));return}
  var data=null;
- try{data=JSON.parse(m.substring(2))}catch(e){return}
+ try{data=JSON.parse(m.substring(2))}catch(e){addLog("Bad Pocket data");return}
  var ev=data[0],body=data[1];
+ if(ev!="updateStream"){addLog("Event "+ev)}
  if(ev=="successauth"||ev=="successAuth"){
   connected=true;
   el("connDot").className="green";
@@ -210,6 +213,7 @@ function findBalance(o){
 function subscribe(){
  if(!connected||!ws||ws.readyState!=1){return}
  ws.send("42"+JSON.stringify(["changeSymbol",{asset:assets[el("pair").value],period:60}]));
+ addLog("Subscribed "+assets[el("pair").value]);
 }
 function resetPrices(){prices=[];price=0;el("price").textContent="--";subscribe()}
 function ema(n){

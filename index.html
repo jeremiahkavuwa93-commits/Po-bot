@@ -54,7 +54,7 @@ textarea{height:70px;font-size:12px}
 <option>AUDUSD OTC</option><option>EURGBP OTC</option></select>
 <label>Stake ($)</label><input id="stake" type="number" value="1">
 <label>Expiry (seconds)</label>
-<select id="expiry"><option>15</option><option selected>30</option><option>60</option></select>
+<select id="expiry"><option>15</option><option>30</option><option selected>60</option></select>
 </div>
 <button id="runBtn" class="btn" onclick="toggleRun()">RUN BOT</button>
 <div class="card"><p class="small" style="text-align:center">LIVE PRICE</p><div id="price">--</div></div>
@@ -72,207 +72,154 @@ var balances={demo:null,real:null};
 var assets={"EURUSD OTC":"EURUSD_otc","GBPUSD OTC":"GBPUSD_otc","USDJPY OTC":"USDJPY_otc","AUDUSD OTC":"AUDUSD_otc","EURGBP OTC":"EURGBP_otc"};
 function el(id){return document.getElementById(id)}
 function showPage(id){
- el("login").className="page";
- el("account").className="page";
- el("home").className="page";
- el(id).className="page active";
- refreshAccount();
+ el("login").className="page";el("account").className="page";el("home").className="page";
+ el(id).className="page active";refreshAccount();
 }
 function parseLogin(token){
  token=String(token||"").trim();
- var u=token.indexOf("wss://");
- var a=token.indexOf("42[");
- if(u==-1||a==-1||a<u){return null}
- var url=token.substring(u,a).trim();
- var sp=url.indexOf(" ");
- if(sp!=-1){url=url.substring(0,sp)}
- var auth=token.substring(a).trim();
- var obj=null;
+ var u=token.indexOf("wss://"),a=token.indexOf("42[");
+ if(u==-1||a==-1||a<u)return null;
+ var url=token.substring(u,a).trim(),sp=url.indexOf(" ");
+ if(sp!=-1)url=url.substring(0,sp);
+ var auth=token.substring(a).trim(),obj=null;
  try{obj=JSON.parse(auth.substring(2))}catch(e){return null}
- if(!obj||obj[0]!="auth"||!obj[1]){return null}
+ if(!obj||obj[0]!="auth"||!obj[1])return null;
  return {url:url,auth:auth,isDemo:(obj[1].isDemo==1||obj[1].isDemo===true)};
 }
 function saveLogin(){
- var d=el("demoToken").value.trim();
- var r=el("realToken").value.trim();
+ var d=el("demoToken").value.trim(),r=el("realToken").value.trim();
  if(!d&&!r){alert("Paste at least one login");return}
- if(d){
-  var p=parseLogin(d);
-  if(!p){alert("Demo login format wrong");return}
-  if(!p.isDemo){alert("That is a REAL login");return}
-  localStorage.setItem("demoToken",d);
- }
- if(r){
-  var q=parseLogin(r);
-  if(!q){alert("Real login format wrong");return}
-  if(q.isDemo){alert("That is a DEMO login");return}
-  localStorage.setItem("realToken",r);
- }
+ if(d){var p=parseLogin(d);if(!p){alert("Demo login format wrong");return}
+  if(!p.isDemo){alert("That is a REAL login");return}localStorage.setItem("demoToken",d)}
+ if(r){var q=parseLogin(r);if(!q){alert("Real login format wrong");return}
+  if(q.isDemo){alert("That is a DEMO login");return}localStorage.setItem("realToken",r)}
  showPage("account");
 }
 function refreshAccount(){
  el("demoStatus").textContent=localStorage.getItem("demoToken")?"Login saved":"No login saved";
  el("realStatus").textContent=localStorage.getItem("realToken")?"Login saved":"No login saved";
- el("demoBal").textContent=(balances.demo===null)?"--":balances.demo.toFixed(2);
- el("realBal").textContent=(balances.real===null)?"--":balances.real.toFixed(2);
+ el("demoBal").textContent=balances.demo===null?"--":balances.demo.toFixed(2);
+ el("realBal").textContent=balances.real===null?"--":balances.real.toFixed(2);
 }
-function selectAccount(t){
- accountType=t;
- el("demoCard").className=(t=="demo")?"card selected":"card";
- el("realCard").className=(t=="real")?"card selected":"card";
-}
+function selectAccount(t){accountType=t;
+ el("demoCard").className=t=="demo"?"card selected":"card";
+ el("realCard").className=t=="real"?"card selected":"card";}
 function continueAccount(){
  if(!accountType){alert("Choose Demo or Real");return}
  var token=localStorage.getItem(accountType+"Token");
  if(!token){alert("Save this login first");showPage("login");return}
- if(accountType=="real"&&!confirm("Real money. Continue?")){return}
+ if(accountType=="real"&&!confirm("Real money. Continue?"))return;
  el("accBadge").textContent=accountType.toUpperCase();
- showPage("home");
- connect(token);
+ showPage("home");connect(token);
 }
-function setSignal(s,info){
- el("signal").textContent=s;
- el("signal").className=(s=="BUY")?"green":(s=="SELL")?"red":"small";
- el("signalInfo").textContent=info;
-}
-function addLog(t){
- var old=el("log").innerHTML;
- if(old=="No trades yet"){old=""}
- el("log").innerHTML='<div class="log">'+new Date().toLocaleTimeString()+" | "+t+"</div>"+old;
-}
+function setSignal(s,info){el("signal").textContent=s;
+ el("signal").className=s=="BUY"?"green":s=="SELL"?"red":"small";
+ el("signalInfo").textContent=info;}
+function addLog(t){var old=el("log").innerHTML;if(old=="No trades yet")old="";
+ el("log").innerHTML='<div class="log">'+new Date().toLocaleTimeString()+" | "+t+"</div>"+old;}
 function connect(token){
  var login=parseLogin(token);
  if(!login){setSignal("WAIT","Login format wrong");return}
- connId=connId+1;
- var myId=connId;
+ connId++;var myId=connId;
  if(ws){try{ws.onclose=null;ws.close()}catch(e){}}
  connected=false;authSent=false;prices=[];price=0;
- el("connDot").className="red";
- setSignal("WAIT","Connecting...");
+ el("connDot").className="red";setSignal("WAIT","Connecting...");
  addLog("Opening Pocket connection");
  ws=new WebSocket(login.url);
  ws.onmessage=function(e){
-  if(myId!=connId){return}
-  if(e.data instanceof Blob){
-   var reader=new FileReader();
-   reader.onload=function(){handleMsg(String(reader.result),login,myId)};
-   reader.readAsText(e.data);
-  }else{handleMsg(String(e.data),login,myId)}
+  if(myId!=connId)return;
+  if(e.data instanceof Blob){var rd=new FileReader();
+   rd.onload=function(){handleMsg(String(rd.result),login,myId)};rd.readAsText(e.data);}
+  else handleMsg(String(e.data),login,myId);
  };
- ws.onclose=function(e){
-  if(myId!=connId){return}
-  connected=false;
+ ws.onclose=function(e){if(myId!=connId)return;connected=false;
   el("connDot").className="red";
-  setSignal("WAIT","Disconnected code "+e.code+". Close Pocket tab, reconnect.");
-  addLog("Disconnected code "+e.code);
- };
- ws.onerror=function(){if(myId==connId){setSignal("WAIT","Connection error")}};
+  setSignal("WAIT","Disconnected code "+e.code);
+  addLog("Disconnected code "+e.code);};
+ ws.onerror=function(){if(myId==connId)setSignal("WAIT","Connection error")};
 }
 function handleMsg(m,login,myId){
- if(myId!=connId){return}
+ if(myId!=connId)return;
  if(m=="2"){ws.send("3");return}
+ if(m=="41"){addLog("Pocket rejected auth 41");setSignal("WAIT","Auth rejected 41, recapture login");return}
  if(m.charAt(0)=="0"){addLog("Pocket handshake");ws.send("40");return}
- if(m.indexOf("40")==0){
-  addLog("Pocket namespace open, sending auth");
-  if(!authSent){authSent=true;ws.send(login.auth)}
-  return;
- }
- if(m.indexOf("42")!=0){addLog("Pocket msg "+m.substring(0,30));return}
- var data=null;
- try{data=JSON.parse(m.substring(2))}catch(e){addLog("Bad Pocket data");return}
+ if(m.indexOf("40")==0){addLog("Namespace open, sending auth");
+  if(!authSent){authSent=true;ws.send(login.auth)}return}
+ if(m.indexOf("42")!=0){addLog("Pocket msg "+m.substring(0,40));return}
+ var data=null;try{data=JSON.parse(m.substring(2))}catch(e){return}
  var ev=data[0],body=data[1];
- if(ev!="updateStream"){addLog("Event "+ev)}
- if(ev=="successauth"||ev=="successAuth"){
-  connected=true;
-  el("connDot").className="green";
-  setSignal("WAIT","Connected");
-  addLog("Connected "+accountType.toUpperCase());
-  subscribe();
- }
- if(ev=="NotAuthorized"||ev=="notAuthorized"){setSignal("WAIT","Login rejected, recapture")}
+ if(ev!="updateStream")addLog("Event "+ev);
+ if(ev=="successauth"||ev=="successAuth"){connected=true;
+  el("connDot").className="green";setSignal("WAIT","Connected");
+  addLog("Connected "+accountType.toUpperCase());subscribe();}
+ if(ev=="NotAuthorized"||ev=="notAuthorized")setSignal("WAIT","Login rejected, recapture");
  findBalance(body);
  if(ev=="updateStream"&&body&&body.length){
-  for(var i=0;i<body.length;i++){
-   var t=body[i];
-   if(t&&t[0]==assets[el("pair").value]){onPrice(Number(t[2]))}
-  }
- }
- if(ev=="successopenOrder"){addLog("Order opened on Pocket")}
+  for(var i=0;i<body.length;i++){var t=body[i];
+   if(t&&t[0]==assets[el("pair").value])onPrice(Number(t[2]));}}
+ if(ev=="successopenOrder")addLog("Order opened on Pocket");
  if(ev=="failopenOrder"){addLog("Order failed");openTrade=null}
- if(ev=="closeOrder"){settle(body)}
+ if(ev=="closeOrder")settle(body);
 }
 function findBalance(o){
- if(!o||typeof o!="object"){return}
- if(typeof o.balance=="number"&&accountType){
-  balances[accountType]=o.balance;
-  el("balance").textContent=o.balance.toFixed(2);
-  refreshAccount();
- }
- for(var k in o){findBalance(o[k])}
+ if(!o||typeof o!="object")return;
+ if(typeof o.balance=="number"&&accountType){balances[accountType]=o.balance;
+  el("balance").textContent=o.balance.toFixed(2);refreshAccount();}
+ for(var k in o)findBalance(o[k]);
 }
-function subscribe(){
- if(!connected||!ws||ws.readyState!=1){return}
+function subscribe(){if(!connected||!ws||ws.readyState!=1)return;
  ws.send("42"+JSON.stringify(["changeSymbol",{asset:assets[el("pair").value],period:60}]));
- addLog("Subscribed "+assets[el("pair").value]);
-}
+ addLog("Subscribed "+assets[el("pair").value]);}
 function resetPrices(){prices=[];price=0;el("price").textContent="--";subscribe()}
-function ema(n){
- var k=2/(n+1),e=prices[0];
- for(var i=0;i<prices.length;i++){e=prices[i]*k+e*(1-k)}
- return e;
-}
+function ema(n){var k=2/(n+1),e=prices[0];
+ for(var i=0;i<prices.length;i++)e=prices[i]*k+e*(1-k);return e;}
+function rsi(){var g=0,l=0;
+ for(var i=prices.length-14;i<prices.length;i++){var d=prices[i]-prices[i-1];
+  if(d>0)g+=d;else l-=d;}
+ return l===0?100:100-100/(1+g/l);}
 function getSignal(){
- if(prices.length<20){return "WAIT"}
- var diff=(ema(5)-ema(13))/price;
- if(diff>0.00005){return "BUY"}
- if(diff<-0.00005){return "SELL"}
+ if(prices.length<30)return "WAIT";
+ var diff=(ema(5)-ema(13))/price,r=rsi();
+ if(diff>0.00001&&r>55&&r<75)return "BUY";
+ if(diff<-0.00001&&r<45&&r>25)return "SELL";
  return "WAIT";
 }
 function onPrice(p){
- if(!p){return}
- price=p;prices.push(p);
- if(prices.length>120){prices.shift()}
+ if(!p)return;price=p;prices.push(p);
+ if(prices.length>120)prices.shift();
  el("price").textContent=p.toFixed(5);
- if(!running||openTrade){return}
+ if(!running||openTrade)return;
  var s=getSignal();
- setSignal(s,el("pair").value+" | ticks "+prices.length);
+ setSignal(s,el("pair").value+" | ticks "+prices.length+" | RSI "+(prices.length>=30?rsi().toFixed(1):"--"));
  if(el("mode").value=="auto"&&s!="WAIT"&&Date.now()-lastTradeAt>65000){
-  lastTradeAt=Date.now();
-  placeTrade(s);
- }
+  lastTradeAt=Date.now();placeTrade(s);}
 }
 function toggleRun(){
  if(!connected){alert("Not connected yet");return}
  running=!running;
  el("runBtn").textContent=running?"STOP BOT":"RUN BOT";
  el("runBtn").className=running?"btn redb":"btn";
- if(!running){setSignal("WAIT","Bot stopped")}
+ if(!running)setSignal("WAIT","Bot stopped");
 }
 function placeTrade(dir){
- if(accountType!="demo"){
-  alert("Auto-trade locked to Demo until verified");
-  if(running){toggleRun()}
-  return;
- }
- var stake=Number(el("stake").value);
- var expiry=Number(el("expiry").value);
+ if(accountType!="demo"){alert("Auto-trade locked to Demo until verified");
+  if(running)toggleRun();return}
+ var stake=Number(el("stake").value),expiry=Number(el("expiry").value);
+ if(!stake||stake<1){alert("Enter stake");return}
  openTrade={dir:dir,pair:el("pair").value};
- ws.send("42"+JSON.stringify(["openOrder",{asset:assets[openTrade.pair],amount:stake,action:(dir=="BUY")?"call":"put",isDemo:1,requestId:Date.now(),optionType:100,time:expiry}]));
+ ws.send("42"+JSON.stringify(["openOrder",{asset:assets[openTrade.pair],amount:stake,
+  action:dir=="BUY"?"call":"put",isDemo:1,requestId:Date.now(),optionType:100,time:expiry}]));
  setSignal(dir,"Sending order to Pocket...");
  addLog("Sending "+dir+" "+openTrade.pair+" $"+stake);
 }
 function settle(body){
- var deals=(body&&body.deals)?body.deals:[body];
- for(var i=0;i<deals.length;i++){
-  var d=deals[i];
-  if(!d||typeof d.profit!="number"){continue}
-  profitTotal=profitTotal+d.profit;
-  if(d.profit>0){wins++}else if(d.profit<0){losses++}
-  addLog((d.profit>=0?"WIN +$":"LOSS -$")+Math.abs(d.profit).toFixed(2));
- }
- openTrade=null;
- el("wins").textContent=wins;
- el("losses").textContent=losses;
+ var deals=body&&body.deals?body.deals:[body];
+ for(var i=0;i<deals.length;i++){var d=deals[i];
+  if(!d||typeof d.profit!="number")continue;
+  profitTotal+=d.profit;
+  if(d.profit>0)wins++;else if(d.profit<0)losses++;
+  addLog((d.profit>=0?"WIN +$":"LOSS -$")+Math.abs(d.profit).toFixed(2));}
+ openTrade=null;el("wins").textContent=wins;el("losses").textContent=losses;
  el("profit").textContent="$"+profitTotal.toFixed(2);
 }
 refreshAccount();
